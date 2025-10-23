@@ -15,12 +15,13 @@ SUB_TOPICS = {
     '/devices/battery/controls/Voltage': 'voltage'
 }
 
-JSON_LIST = []
-JSON_DICT = {}
+RECORD_LIST = []
+RECORD_DICT = {'case-id': 24}
 for value in SUB_TOPICS.values():
-    JSON_DICT[value] = 0
+    RECORD_DICT[value] = 0
+RECORD_DICT['time'] = ''
 
-last_save_time = datetime.now()
+LAST_SAVE_TIME = datetime.now()
 
 
 def on_connect(client, userdata, flags, rc):
@@ -28,43 +29,47 @@ def on_connect(client, userdata, flags, rc):
     for topic in SUB_TOPICS.keys():
         client.subscribe(topic)
 
+
 def on_message(client, userdata, msg):
-    global last_save_time, file_counter
+    global LAST_SAVE_TIME
     payload = msg.payload.decode()
     topic = msg.topic
 
     param_name = SUB_TOPICS[topic]
-    JSON_DICT[param_name] = payload
-    JSON_DICT['time'] = str(datetime.now())
-    if (datetime.now() - last_save_time).total_seconds() < 5:
+    RECORD_DICT[param_name] = payload
+    RECORD_DICT['time'] = str(datetime.now())
+    if (datetime.now() - LAST_SAVE_TIME).total_seconds() < 5:
         return
-    last_save_time = datetime.now()
+    LAST_SAVE_TIME = datetime.now()
 
-    JSON_LIST.append(JSON_DICT.copy())
+    RECORD_LIST.append(RECORD_DICT.copy())
 
     print(topic + " " + payload)
 
     with open('data.json', 'w') as file:
-        json_string = json.dumps(JSON_LIST)
+        json_string = json.dumps(RECORD_LIST)
         file.write(json_string)
 
     with open('data.xml', 'w') as file:
         root = ET.Element("root")
-        for record in JSON_LIST:
+        for record in RECORD_LIST:
             record_xml = ET.SubElement(root, "record")
+            case_id = record['case-id']
+            case_id.text = str(case_id)
             humidity = ET.SubElement(record_xml, "humidity")
             humidity.text = record['humidity']
             voltage = ET.SubElement(record_xml, "voltage")
             voltage.text = record['voltage']
             motion = ET.SubElement(record_xml, "motion")
             motion.text = record['motion']
+            time = ET.SubElement(record_xml, "time")
+            time.text = record['time']
 
         xml_string = ET.tostring(root, encoding="utf-8")
         parsed = minidom.parseString(xml_string)
         pretty_string = parsed.toprettyxml(indent=" ")
 
         file.write(pretty_string)
-
 
 
 def main():
