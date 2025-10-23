@@ -9,14 +9,16 @@ HOST = "192.168.1.24"
 PORT = 1883
 KEEPALIVE = 60
 
+# MQTT топики для подключения
 SUB_TOPICS = {
     '/devices/wb-msw-v3_64/controls/Humidity': 'humidity',
     '/devices/wb-msw-v3_64/controls/Current Motion': 'motion',
     '/devices/battery/controls/Voltage': 'voltage'
 }
 
+# Хранение собранных данных в оперативной памяти
 RECORD_LIST = []
-RECORD_DICT = {'case-id': 24}
+RECORD_DICT = {'case-id': HOST[-2::]}
 for value in SUB_TOPICS.values():
     RECORD_DICT[value] = 0
 RECORD_DICT['time'] = ''
@@ -24,12 +26,14 @@ RECORD_DICT['time'] = ''
 LAST_SAVE_TIME = datetime.now()
 
 
+# Вызывается при подписке на топик
 def on_connect(client, userdata, flags, rc):
     print("Connected with result code " + str(rc))
     for topic in SUB_TOPICS.keys():
         client.subscribe(topic)
 
 
+# Вызывается при получении сообщения от топика
 def on_message(client, userdata, msg):
     global LAST_SAVE_TIME
     payload = msg.payload.decode()
@@ -46,10 +50,12 @@ def on_message(client, userdata, msg):
 
     print(topic + " " + payload)
 
+    # Запись данных в json файл
     with open('data.json', 'w') as file:
         json_string = json.dumps(RECORD_LIST)
         file.write(json_string)
 
+    # Запись данных в xml файл
     with open('data.xml', 'w') as file:
         root = ET.Element("root")
         for record in RECORD_LIST:
@@ -72,6 +78,7 @@ def on_message(client, userdata, msg):
         file.write(pretty_string)
 
 
+# Создание mqtt клиента и запуск сбора данных
 def main():
     client = mqtt.Client()
     client.on_connect = on_connect
